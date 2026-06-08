@@ -1,0 +1,141 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: edugen_db
+    env_file:
+      - .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-edugen}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - edugen_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: edugen_redis
+    env_file:
+      - .env
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - edugen_net
+
+  chromadb:
+    image: chromadb/chroma:0.5.23
+    container_name: edugen_chromadb
+    env_file:
+      - .env
+    environment:
+      - CHROMA_SERVER_AUTHN_CREDENTIALS=${CHROMA_TOKEN:-edugen_chroma_token}
+      - CHROMA_SERVER_AUTHN_PROVIDER=chromadb.auth.token_authn.TokenAuthenticationServerProvider
+    volumes:
+      - chroma_data:/chroma/chroma
+    ports:
+      - "8001:8000"
+    networks:
+      - edugen_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: edugen_backend
+    ports:
+      - "8000:8000"
+    command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120
+    volumes:
+      - ./backend:/app
+      - media_files:/app/media
+      - static_files:/app/staticfiles
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      chromadb:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - edugen_net
+
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: edugen_celery
+    command: celery -A config worker --loglevel=info --concurrency=2 -Q documents,generation,exports
+    volumes:
+      - ./backend:/app
+      - media_files:/app/media
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      chromadb:
+        condition: service_started
+    networks:
+      - edugen_net
+
+  celery_beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: edugen_celery_beat
+    command: celery -A config beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    volumes:
+      - ./backend:/app
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - edugen_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: edugen_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    volumes:
+      - static_files:/usr/share/nginx/html/static
+    networks:
+      - edugen_net
+
+volumes:
+  postgres_data:
+  chroma_data:
+  media_files:
+  static_files:
+
+networks:
+  edugen_net:
+    driver: bridge

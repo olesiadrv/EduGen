@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.tox/
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.docs/
+.docs/*
+docs/*
+docs/
+
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+
+# Virtual environments
+venv/
+env/
+.venv/
+.env
+venv_ragas/
+
+# Node / Frontend
+node_modules/
+dist/
+.cache/
+*.tsbuildinfo
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Docker
+*.override.yml
+
+# Local dev scripts artifacts
+.dev/
+
+# Sentence Transformers cache (large models)
+backend/.cache/
+backend/models/

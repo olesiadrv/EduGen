@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-ssr/
+.yarn/
+.npm/
+.pnpm-store/
+.vite/
+.eslintcache
+coverage/

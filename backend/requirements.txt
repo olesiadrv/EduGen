@@ -1,0 +1,3 @@
+-r requirements-prod.txt
+pytest-django==4.8.0
+factory-boy==3.3.0
